@@ -21,6 +21,8 @@
       inputs.uv2nix.follows = "uv2nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    dull-nix.url = "github:dull-ca/nix";
   };
 
   outputs =
@@ -29,6 +31,7 @@
       pyproject-nix,
       pyproject-build-systems,
       uv2nix,
+      dull-nix,
       ...
     }:
     let
@@ -47,6 +50,13 @@
 
       overlay = workspace.mkPyprojectOverlay { sourcePreference = "wheel"; };
 
+      releasePkgsFor =
+        system:
+        import nixpkgs {
+          inherit system;
+          overlays = [ dull-nix.overlays.default ];
+        };
+
       pythonSetFor =
         pkgs:
         (pkgs.callPackage pyproject-nix.build.packages { python = pkgs.python314; }).overrideScope
@@ -62,13 +72,23 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          releasePkgs = releasePkgsFor system;
           pythonSet = pythonSetFor pkgs;
         in
         rec {
           golem-fleet = pythonSet.mkVirtualEnv "golem-fleet-env" workspace.deps.default;
           default = golem-fleet;
+          release = releasePkgs.mkReleaseCommand {
+            repositoryUrl = "https://github.com/dull-ca/golem-fleet";
+            hooks = ./ci/release-hooks.sh;
+            releaseWorkflow = "release.yml";
+          };
+          release-guards = releasePkgs.releaseGuards;
         }
       );
 
+      checks = forAllSystems (system: {
+        release-guards-hold = (releasePkgsFor system).releaseGuardsTest;
+      });
     };
 }

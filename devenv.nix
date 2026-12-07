@@ -7,7 +7,10 @@
 
     pkgs.bashInteractive
     pkgs.coreutils
+    pkgs.curl
+    pkgs.gh
     pkgs.git
+    pkgs.git-cliff
     pkgs.openssh
   ];
 
@@ -30,8 +33,11 @@
     pytest
   '';
 
+  scripts.release.exec = ''cd "$DEVENV_ROOT" && exec nix run "$DEVENV_ROOT#release" -- "$@"'';
+
   enterShell = ''
     echo "golem-fleet  ·  python $(python --version | cut -d' ' -f2)  ·  uv $(uv --version | cut -d' ' -f2)"
     echo "check    : ruff format --check . · ruff check . · ty check · pytest"
+    echo "release  : tag the next version from main; CI publishes it to PyPI"
   '';
 }
