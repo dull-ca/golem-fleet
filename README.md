@@ -1,51 +1,62 @@
 # golem-fleet
 
-Declare a fleet of machines and the components placed on them, then render what
-`golemctl`, `pulumi` and provisioning consume.
-
-golem-fleet is not an infrastructure-as-code library. It imports neither pulumi
-nor any cloud SDK. It models a fleet, validates it, renders output files, and
-shells out to the tools that do the provisioning.
-
-```
-                    your fleet.py  (typed builders)
-                          |
-                    +-----v-----+
-                    |   Fleet   | -- validation --> named failures
-                    +-----+-----+
-       +------------------+-------------------------+
-       v                  v                         v
-  fleet.toml      artifacts you declare        cloud-config
-  (golemctl)      (Placement.emet, ...)        (provisioning)
-```
-
-## Install
+Declare your machines and the components on them. golem-fleet validates the
+fleet, writes `fleet.toml` and the cloud-config, and drives `golemctl`. It
+provisions nothing and imports no cloud SDK.
 
 ```
 uv add golem-fleet
 ```
 
-## Use
-
-Declare a fleet, then build your own command around it:
+## Declare a fleet
 
 ```python
-from golem_fleet.cli import application
-from yourrepo.fleet import PROGRAM
+from golem_fleet.addresses import source
+from golem_fleet.cli import main
+from golem_fleet.cli.program import FleetProgram
+from golem_fleet.fleet import components, machines, placements
 
-app = application.build(PROGRAM)
+fleet = placements.Builder()
+fleet.place(
+    machines.Machine("web-01"),
+    components.service("Docs", hostnames=["docs.example.com"]),
+    components.workload("Metrics"),
+)
+
+PROGRAM = FleetProgram(
+    fleet=fleet.fleet(),
+    addresses=(source.Declared({"web-01": "203.0.113.10"}),),
+    program_name="example",
+)
+
+if __name__ == "__main__":
+    main.main(PROGRAM)
 ```
 
-```
-yourcommand fleet plan
-yourcommand fleet apply
-yourcommand placement
-```
+- `addresses=` also takes `pulumi_stack.Output("droplet_ipv4")`.
+- `artifacts=` adds the files your repository renders, for example
+  `Placement.emet`.
+- To add your own commands, extend `application.build(PROGRAM)`, then call
+  `main.run(PROGRAM, app)`.
 
-`fleet plan`, `fleet apply` and `fleet status` give golemctl each option that
-they do not know, so `yourcommand fleet plan --detail` works.
+## Commands
 
-Every package `__init__.py` is empty; imports name the defining submodule.
+| command | result |
+|---|---|
+| `example fleet plan` | shows what an apply would change |
+| `example fleet plan --detail` | expands each group, one item per line, with content ids |
+| `example fleet plan --against-host` | also compares with what each host has now |
+| `example fleet apply` | applies the fleet to every machine |
+| `example fleet apply --hosts web-01` | applies to only the named hosts |
+| `example fleet status` | shows what each machine runs |
+| `example placement` | shows what runs where, with each address |
+
+- Each `fleet` command writes `generated/` first.
+- `plan`, `apply` and `status` read the fleet key from `GOLEM_SECRET_KEY`.
+- golemctl gets each option that golem-fleet does not know. `--json` works on
+  all three verbs.
+- `--help` lists the rest: `machine` acts on one machine, and `secrets` and
+  `ovh` are also there.
 
 ## Develop
 
@@ -54,16 +65,23 @@ devenv shell
 check
 ```
 
-`check` runs `ruff format --check`, `ruff check`, `ty check` and `pytest`.
+`check` runs `ruff format --check`, `ruff check`, `ty check` and `pytest`. CI
+runs the same checks on each push.
 
-The source tree carries no comments, no docstrings and no explanatory prose
-in strings. Faults are bare `Fault` subclasses raised with the offending
-values; the class name is the explanation. A test enforces it.
+To release, run the release workflow on `main`. git-cliff calculates the
+version from the commit types.
 
-## Design
+```
+gh workflow run release.yml --ref main
+```
 
-Start with [docs/REVIEW.md](https://github.com/dull-ca/golem-fleet/blob/main/docs/REVIEW.md), a reading order. Decisions and
-their reasons are in [docs/superpowers/specs/2026-09-21-golem-fleet-design.md](https://github.com/dull-ca/golem-fleet/blob/main/docs/superpowers/specs/2026-09-21-golem-fleet-design.md).
+## Read next
+
+- [docs/design.md](https://github.com/dull-ca/golem-fleet/blob/main/docs/design.md):
+  where to start reading, the boundaries, the source rules, and what is
+  absent on purpose.
+- [docs/TODO.md](https://github.com/dull-ca/golem-fleet/blob/main/docs/TODO.md):
+  follow-ups.
 
 ## License
 
