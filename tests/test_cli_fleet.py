@@ -83,6 +83,29 @@ def test_every_verb_renders_the_fleet_then_runs_golemctl_with_its_own_argv(
     )
 
 
+@pytest.mark.parametrize(("verb", "manifest"), MANIFEST_WORDS_BY_VERB)
+def test_every_verb_hands_golemctl_the_options_it_does_not_know_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verb: str, manifest: list[str]
+) -> None:
+    monkeypatch.setenv(keys.ENVIRONMENT_VARIABLE, WELL_FORMED_FLEET_KEY)
+    runner = golemctl_runner()
+    golemctl_options = ["--detail", "--hosts", "a,b", "--json"]
+
+    result = fleet_command(
+        [verb, *golemctl_options], fleet_program(generated=tmp_path), runner
+    )
+
+    assert result.exit_code == 0
+    assert runner.last_call.argv == (
+        *GOLEMCTL_PREFIX,
+        verb,
+        *manifest,
+        INVENTORY_FLAG,
+        str(tmp_path / files.INVENTORY_FILENAME),
+        *golemctl_options,
+    )
+
+
 def test_the_golemctl_environment_points_at_the_key_file_and_the_registry_auth(
     tmp_path: Path,
 ) -> None:

@@ -42,6 +42,9 @@ yourcommand fleet apply
 yourcommand placement
 ```
 
+`fleet plan`, `fleet apply` and `fleet status` give golemctl each option that
+they do not know, so `yourcommand fleet plan --detail` works.
+
 Every package `__init__.py` is empty; imports name the defining submodule.
 
 ## Develop

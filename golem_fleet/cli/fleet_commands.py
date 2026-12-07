@@ -23,16 +23,23 @@ PLAN_VERB = "plan"
 APPLY_VERB = "apply"
 STATUS_VERB = "status"
 VERBS_CARRYING_THE_MANIFEST = (PLAN_VERB, APPLY_VERB)
+GOLEMCTL_OPTIONS_CONTEXT_SETTINGS = {
+    "allow_extra_args": True,
+    "ignore_unknown_options": True,
+}
 
 
 class FleetKeyNotInTheEnvironment(Fault):
     pass
 
 
-def golemctl_fleet_argv(program: FleetProgram, verb: str) -> list[str]:
+def golemctl_fleet_argv(
+    program: FleetProgram, verb: str, golemctl_options: list[str]
+) -> list[str]:
     manifest = [str(program.manifest)] if verb in VERBS_CARRYING_THE_MANIFEST else []
     driven = [GOLEMCTL_EXECUTABLE, FLEET_SUBCOMMAND, verb]
-    return [*driven, *manifest, INVENTORY_FLAG, str(program.inventory)]
+    inventory = [INVENTORY_FLAG, str(program.inventory)]
+    return [*driven, *manifest, *inventory, *golemctl_options]
 
 
 def fleet_key_in(environment: Mapping[str, str]) -> keys.FleetKey:
@@ -74,12 +81,17 @@ def rendered_paths(program: FleetProgram, runner: ports.Runner) -> tuple[Path, .
     )
 
 
-def drive_golemctl(program: FleetProgram, runner: ports.Runner, verb: str) -> int:
+def drive_golemctl(
+    program: FleetProgram,
+    runner: ports.Runner,
+    verb: str,
+    golemctl_options: list[str],
+) -> int:
     rendered_paths(program, runner)
     key = fleet_key_in(os.environ)
     with keys.materialised(key) as key_file:
         return runner.inherit(
-            golemctl_fleet_argv(program, verb),
+            golemctl_fleet_argv(program, verb, golemctl_options),
             environment=golemctl_environment(program, runner, key_file),
         )
 
@@ -97,17 +109,35 @@ def build(program: FleetProgram, runner: ports.Runner) -> typer.Typer:
         help="Render the fleet and drive golemctl over it.",
     )
 
-    @app.command(name=PLAN_VERB, help="Show what golemctl would change.")
-    def plan() -> None:
-        boundary.finished(lambda: drive_golemctl(program, runner, PLAN_VERB))
+    @app.command(
+        name=PLAN_VERB,
+        context_settings=GOLEMCTL_OPTIONS_CONTEXT_SETTINGS,
+        help="Show what golemctl would change.",
+    )
+    def plan(context: typer.Context) -> None:
+        boundary.finished(
+            lambda: drive_golemctl(program, runner, PLAN_VERB, context.args)
+        )
 
-    @app.command(name=APPLY_VERB, help="Apply the fleet to every machine.")
-    def apply() -> None:
-        boundary.finished(lambda: drive_golemctl(program, runner, APPLY_VERB))
+    @app.command(
+        name=APPLY_VERB,
+        context_settings=GOLEMCTL_OPTIONS_CONTEXT_SETTINGS,
+        help="Apply the fleet to every machine.",
+    )
+    def apply(context: typer.Context) -> None:
+        boundary.finished(
+            lambda: drive_golemctl(program, runner, APPLY_VERB, context.args)
+        )
 
-    @app.command(name=STATUS_VERB, help="Report what each machine is running.")
-    def status() -> None:
-        boundary.finished(lambda: drive_golemctl(program, runner, STATUS_VERB))
+    @app.command(
+        name=STATUS_VERB,
+        context_settings=GOLEMCTL_OPTIONS_CONTEXT_SETTINGS,
+        help="Report what each machine is running.",
+    )
+    def status(context: typer.Context) -> None:
+        boundary.finished(
+            lambda: drive_golemctl(program, runner, STATUS_VERB, context.args)
+        )
 
     @app.command(
         name="render", help="Write every generated artifact and print its path."
