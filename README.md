@@ -68,11 +68,12 @@ check
 `check` runs `ruff format --check`, `ruff check`, `ty check` and `pytest`. CI
 runs the same checks on each push.
 
-To release, run the release workflow on `main`. git-cliff calculates the
-version from the commit types.
+To release, run `release` on `main` inside `devenv shell`. It reads the version
+from the commit types and asks you to confirm. Then it pushes the release
+commit and the tag, and waits while CI publishes to PyPI.
 
 ```
-gh workflow run release.yml --ref main
+release
 ```
 
 ## Read next
